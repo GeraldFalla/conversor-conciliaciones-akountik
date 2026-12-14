@@ -72,8 +72,11 @@ $('file').onchange = async e => {
   try {
     const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'}), found = {impo: [], expo: []};
     aoa = {};
-    wb.SheetNames.forEach(n => {
-      const a = XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: null}), k = Conciliacion.detectKind(a);
+    const byName = wb.SheetNames.filter(n => Conciliacion.kindByName(n));
+    // Solo las hojas Importaciones / Exportaciones; si el archivo no tiene ninguna con ese nombre, se buscan por encabezado
+    (byName.length ? byName : wb.SheetNames).forEach(n => {
+      const a = XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: null});
+      const k = byName.length ? Conciliacion.kindByName(n) : Conciliacion.detectKind(a);
       if (k) { aoa[n] = a; found[k].push(n); }
     });
     for (const k in KIND) {

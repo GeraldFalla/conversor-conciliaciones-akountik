@@ -54,6 +54,11 @@
       if (!cols) return;
       var cell = function (c) { return c >= 0 ? row[c] : null; };
       var fact = txt(cell(cols.fact)), doc = txt(cell(cols.doc));
+      var split = doc.split('/').map(function (x) { return x.trim(); });
+      if (split.length === 2) { // "declaración / factura" en la misma celda
+        var k = /^\d{12,}$/.test(split[1]) && !/^\d{12,}$/.test(split[0]) ? 1 : 0;
+        doc = split[k]; fact = fact || split[1 - k];
+      }
       if (/^total/i.test(fact) || /^total/i.test(doc)) { lastRef = ''; return; }
       if (fact) lastRef = fact;
       var ref = fact || lastRef; // filas de continuación (varias declaraciones para una factura)
@@ -123,6 +128,13 @@
     return best ? best.name : '';
   }
 
-  var api = { detectKind: detectKind, parseSheet: parseSheet, toTemplateRows: toTemplateRows, pickSheet: pickSheet };
+  // Solo hojas cuyo nombre empieza por Importaciones / Exportaciones (con o sin mes); se ignoran copias "(2)"
+  function kindByName(name) {
+    var n = norm(name);
+    if (/\(\d+\)\s*$/.test(name)) return null;
+    return /^impor/.test(n) ? 'impo' : /^expor/.test(n) ? 'expo' : null;
+  }
+
+  var api = { detectKind: detectKind, kindByName: kindByName, parseSheet: parseSheet, toTemplateRows: toTemplateRows, pickSheet: pickSheet };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Conciliacion = api;
 })(this);

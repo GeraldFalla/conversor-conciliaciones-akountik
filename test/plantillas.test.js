@@ -13,6 +13,12 @@ const impo = C.parseSheet([H,
   [null, 'Total ', null, null, 'Total ', 125]], 'impo');
 assert.deepStrictEqual(impo.map(r => [r.documento, r.referencia, r.fob, r.incluir]),
   [['482026000436390', 'F-1', 100.46, true], ['482026000436391', 'F-1', 5, true], ['G-7', 'G-7', 20, true], ['NC 9', 'NC 9', -3, false]]);
+// Dorison: "declaración / factura" en la misma celda
+const dor = C.parseSheet([H, [null, null, 'Formal', 'C100', '482026000111222 / FV-88', 10], [null, null, 'Formal', 'C230', '482026000111223 / FV-89', 7]], 'impo');
+assert.deepStrictEqual(dor.map(r => [r.documento, r.referencia]), [['482026000111222', 'FV-88'], ['FV-89', 'FV-89']]);
+// Hojas por nombre
+assert.deepStrictEqual(['Importaciones', 'IMPORTACIONES OCTUBRE', 'Importacines sep', 'Exportaciones (2)', 'Exportaciones nov', 'Base Im', 'Anexo conciliacion imp', 'Hoja2'].map(C.kindByName),
+  ['impo', 'impo', 'impo', null, 'expo', null, null, null]);
 const E = ['Factura No. ', 'Modalidad exportación', 'Declaración de exportación No.', 'Fecha declaración exportación', 'Valor FOB', 'Fletes', 'Seguros', 'Otros gastos'];
 const expo = C.parseSheet([E, [2237, 'Definitiva', 6007786653066, 46301, 63043.1], [2297, 'Courrier', '2297', 46322, 530.4, 518.16, 0.22]], 'expo');
 assert.deepStrictEqual(expo.map(r => [r.documento, r.referencia, r.fecha, r.fob, r.gastos]),
