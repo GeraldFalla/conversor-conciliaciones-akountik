@@ -62,7 +62,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const money = v => v == null ? '' : v.toLocaleString('es-CO', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const fecha = s => s == null ? '' : new Date(Math.round((s - 25569) * 864e5)).toISOString().slice(0, 10).split('-').reverse().join('/');
-const KIND = {impo: {file: 'PlantillaDI.xls', re: /^importaciones$/i}, expo: {file: 'PlantillaDEX.xls', re: /^exportaciones$/i}};
+const KIND = {impo: {file: 'PlantillaDI.xls'}, expo: {file: 'PlantillaDEX.xls'}};
 let aoa = {}, data = {impo: [], expo: []};
 
 function setStatus(msg, cls) { $('status').className = 'status ' + (cls || ''); $('status').textContent = msg; }
@@ -79,7 +79,7 @@ $('file').onchange = async e => {
     for (const k in KIND) {
       const sel = $(k + 'Sheet');
       sel.innerHTML = found[k].map(n => `<option>${esc(n)}</option>`).join('') || '<option value="">(no encontrada)</option>';
-      sel.value = found[k].find(n => KIND[k].re.test(n.trim())) || found[k][0] || '';
+      sel.value = Conciliacion.pickSheet(found[k].map(n => ({name: n, aoa: aoa[n], rows: Conciliacion.parseSheet(aoa[n], k)})), k, f.name);
       load(k);
     }
     setStatus(`Archivo leído: ${f.name}. Revisa las filas y descarga las plantillas.`, found.impo.length + found.expo.length ? 'ok' : 'warn');
