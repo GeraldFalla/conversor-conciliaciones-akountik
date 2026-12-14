@@ -55,8 +55,8 @@ select{padding:6px;margin:0 0 4px}
 <section class="panel about"><div class="about-mark"></div><div><h2>Acerca de HUB Conciliaciones</h2><p>Las plantillas se rellenan sin modificar su formato interno: se conservan encabezados, estilos, hoja y extensión .xls; solo se reemplazan las filas de datos. Revisa las filas marcadas en “Control” antes de importar en Akountik.</p></div></section><footer class="footer-credit">HUB Conciliaciones · Desarrollado por Geraldin Falla · HUB Legal Advisors</footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="conciliacion.js?v=2026-12-14"></script>
-<script src="xls-writer.js?v=2026-12-14"></script>
+<script src="conciliacion.js?v=2026-12-14b"></script>
+<script src="xls-writer.js?v=2026-12-14b"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -72,8 +72,11 @@ $('file').onchange = async e => {
   try {
     const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'}), found = {impo: [], expo: []};
     aoa = {};
-    wb.SheetNames.forEach(n => {
-      const a = XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: null}), k = Conciliacion.detectKind(a);
+    const byName = wb.SheetNames.filter(n => Conciliacion.kindByName(n));
+    // Solo las hojas Importaciones / Exportaciones; si el archivo no tiene ninguna con ese nombre, se buscan por encabezado
+    (byName.length ? byName : wb.SheetNames).forEach(n => {
+      const a = XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: null});
+      const k = byName.length ? Conciliacion.kindByName(n) : Conciliacion.detectKind(a);
       if (k) { aoa[n] = a; found[k].push(n); }
     });
     for (const k in KIND) {
