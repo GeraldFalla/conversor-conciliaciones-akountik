@@ -44,6 +44,13 @@ assert.strictEqual(C.pickSheet([S('Impotacion  (2)', 1, 'Octubre 2026'), S('Impo
 assert.deepStrictEqual(['Importaciones ', 'IMPORTACIONES OCTUBRE', 'Impotacion  (2)', 'Importación', 'Eportaciones', 'Exportacion', 'Hoja2', 'Base Im', 'Anexo conciliacion imp'].map(C.sheetKind),
   ['impo', 'impo', 'impo', 'impo', 'expo', 'expo', null, null, null]);
 
+// Hojas ocultas: no se leen (Baika EUR)
+assert.deepStrictEqual(C.visibleSheets({ SheetNames: ['Exportaciones', 'Exportaciones (2)', 'Importaciones'], Workbook: { Sheets: [{ Hidden: 1 }, { Hidden: 0 }, { Hidden: 2 }] } }), ['Exportaciones (2)']);
+assert.deepStrictEqual(C.visibleSheets({ SheetNames: ['Importaciones'] }), ['Importaciones']);
+
+// Diferencias calculadas debajo del total: no son declaraciones
+assert.deepStrictEqual(C.parseSheet([E, [2237, 'Definitiva', 6007786653066, 46301, 63043.1], [null, null, 0.13000000000101863], [null, null, -5842.700000000001]], 'expo').map(r => r.documento), ['6007786653066']);
+
 // 1e) Casos de octubre 2026
 const I = ['Cons', 'Proveedor', 'Factura No. ', 'Valor FOB Factura', 'Modalidad importación', 'Modalidad', 'Declaración de importación No.', 'Valor FOB'];
 const dor = C.parseSheet([I, ['00004', 'COROT', 'CSL202601', 130000, 'Formal', 'C200', '032026001115322 / CSL202601', 3250]], 'impo');
