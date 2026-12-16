@@ -13,14 +13,20 @@
   function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
   function round2(v) { return Math.round(v * 100) / 100; }
   function digits(s) { return s.replace(/\D/g, '').length; }
-  // ¿Parece número de declaración / formulario? (9 o más dígitos y a lo sumo 2 letras)
-  function looksDecl(s) { return digits(s) >= 9 && s.replace(/[^a-z]/gi, '').length <= 2; }
+  // ¿Parece número de declaración / formulario? (9 o más dígitos y a lo sumo 2 letras; un decimal como 0.1300000000010 es un cálculo)
+  function looksDecl(s) { return digits(s) >= 9 && !/^-?\d+\.\d+(e-?\d+)?$/i.test(s) && s.replace(/[^a-z]/gi, '').length <= 2; }
   function first(n, names) { for (var i = 0; i < names.length; i++) { var j = n.indexOf(names[i]); if (j >= 0) return j; } return -1; }
 
   // Tipo según el nombre de la hoja: solo cuentan las que se llaman Importaciones / Exportaciones (con o sin mes)
   function sheetKind(name) {
     var n = norm(name);
     return /^imp?o?r?tac/.test(n) ? 'impo' : /^e?x?portac/.test(n) ? 'expo' : null;
+  }
+
+  // Hojas a la vista en Excel: las ocultas son meses viejos o borradores y no se leen
+  function visibleSheets(wb) {
+    var info = (wb.Workbook && wb.Workbook.Sheets) || [];
+    return wb.SheetNames.filter(function (n, i) { return !(info[i] && info[i].Hidden); });
   }
 
   // Formato In Bond Gemma: Dto | Número | Valor USD | Detalle | Fob | ... | Guía (no trae declaración: el documento es la factura)
@@ -169,6 +175,6 @@
     return best ? best.name : '';
   }
 
-  var api = { detectKind: detectKind, sheetKind: sheetKind, parseSheet: parseSheet, toTemplateRows: toTemplateRows, pickSheet: pickSheet };
+  var api = { detectKind: detectKind, sheetKind: sheetKind, visibleSheets: visibleSheets, parseSheet: parseSheet, toTemplateRows: toTemplateRows, pickSheet: pickSheet };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Conciliacion = api;
 })(this);
