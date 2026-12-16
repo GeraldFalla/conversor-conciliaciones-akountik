@@ -13,12 +13,6 @@ const impo = C.parseSheet([H,
   [null, 'Total ', null, null, 'Total ', 125]], 'impo');
 assert.deepStrictEqual(impo.map(r => [r.documento, r.referencia, r.fob, r.incluir]),
   [['482026000436390', 'F-1', 100.46, true], ['482026000436391', 'F-1', 5, true], ['G-7', 'G-7', 20, true], ['NC 9', 'NC 9', -3, false]]);
-// Dorison: "declaración / factura" en la misma celda
-const dor = C.parseSheet([H, [null, null, 'Formal', 'C100', '482026000111222 / FV-88', 10], [null, null, 'Formal', 'C230', '482026000111223 / FV-89', 7]], 'impo');
-assert.deepStrictEqual(dor.map(r => [r.documento, r.referencia]), [['482026000111222', 'FV-88'], ['FV-89', 'FV-89']]);
-// Hojas por nombre
-assert.deepStrictEqual(['Importaciones', 'IMPORTACIONES OCTUBRE', 'Importacines sep', 'Exportaciones (2)', 'Exportaciones nov', 'Base Im', 'Anexo conciliacion imp', 'Hoja2'].map(C.kindByName),
-  ['impo', 'impo', 'impo', null, 'expo', null, null, null]);
 const E = ['Factura No. ', 'Modalidad exportación', 'Declaración de exportación No.', 'Fecha declaración exportación', 'Valor FOB', 'Fletes', 'Seguros', 'Otros gastos'];
 const expo = C.parseSheet([E, [2237, 'Definitiva', 6007786653066, 46301, 63043.1], [2297, 'Courrier', '2297', 46322, 530.4, 518.16, 0.22]], 'expo');
 assert.deepStrictEqual(expo.map(r => [r.documento, r.referencia, r.fecha, r.fob, r.gastos]),
@@ -42,7 +36,39 @@ assert.strictEqual(C.pickSheet([S('Importaciones', 45, 'Marzo 2026'), S('Importa
 assert.strictEqual(C.pickSheet([S('Importaciones', 0, 'Enero 2025'), S('Importaciones ', 1, 'Octubre 2026')], 'impo', OCT), 'Importaciones ');
 assert.strictEqual(C.pickSheet([S('Exportaciones', 170, 'Marzo 2026'), S('Exportaciones Septiembre', 34, 'Octubre 2026')], 'expo', OCT), 'Exportaciones Septiembre');
 assert.strictEqual(C.pickSheet([S('Base Im', 0), S('Hoja2', 56, 'Abril 2024')], 'impo', OCT), 'Base Im');       // hoja vieja de otro mes
-assert.strictEqual(C.pickSheet([S('Importaciones', 33, 'Marzo 2025'), S('MOV 17', 13)], 'impo', OCT), 'Importaciones'); // título sin actualizar
+assert.strictEqual(C.pickSheet([S('Importaciones', 33, 'Marzo 2025'), S('IMPORTACIONES ', 3, 'Octubre 2026')], 'impo', OCT), 'IMPORTACIONES ');
+assert.strictEqual(C.pickSheet([S('Exportaciones', 1, 'Enero 2019')], 'expo', OCT), '');                 // plantilla vieja: ninguna
+assert.strictEqual(C.pickSheet([S('Impotacion  (2)', 1, 'Octubre 2026'), S('Impotacion ', 9, 'Octubre 2026')], 'impo', OCT), 'Impotacion ');
+
+// 1d) Solo hojas Importaciones / Exportaciones
+assert.deepStrictEqual(['Importaciones ', 'IMPORTACIONES OCTUBRE', 'Impotacion  (2)', 'Importación', 'Eportaciones', 'Exportacion', 'Hoja2', 'Base Im', 'Anexo conciliacion imp'].map(C.sheetKind),
+  ['impo', 'impo', 'impo', 'impo', 'expo', 'expo', null, null, null]);
+
+// 1e) Casos de octubre 2026
+const I = ['Cons', 'Proveedor', 'Factura No. ', 'Valor FOB Factura', 'Modalidad importación', 'Modalidad', 'Declaración de importación No.', 'Valor FOB'];
+const dor = C.parseSheet([I, ['00004', 'COROT', 'CSL202601', 130000, 'Formal', 'C200', '032026001115322 / CSL202601', 3250]], 'impo');
+assert.deepStrictEqual(dor.map(r => [r.documento, r.referencia, r.incluir]), [['CSL202601', 'CSL202601', true]]); // C2xx: siempre la factura
+const sin = C.parseSheet([I, ['00001', 'NY BLOWER', '16408INV', 16817.2, 'Formal', null, null, null], [null, null, null, 16817.2, null, null, null, 0],
+  [null, null, null, null, null, null, 28470.02, 10000], [null, null, null, null, 'Valor extracto', null, 136976.75, null]], 'impo');
+assert.deepStrictEqual(sin.map(r => [r.documento, r.referencia, r.fob, r.incluir]), [['', '16408INV', 16817.2, false]]); // anticipo visible; totales y cálculos no
+const gap = C.parseSheet([I, ['00005', 'X', 'F1', 1, 'Formal', 'C100', '482026000367562', 1]].concat(Array(12).fill([]), [I, ['00001', 'X', 'F0', 1, 'Formal', 'C100', '482026000259799', 1]]), 'impo');
+assert.deepStrictEqual(gap.map(r => r.documento), ['482026000367562']); // tablas viejas guardadas más abajo
+const cur = C.parseSheet([I, ['00002', 'BOSCH', '4000045936', 27.6, 'Currier', 'Currier', '4000045936', 27.6]], 'impo');
+assert.deepStrictEqual(cur.map(r => [r.incluir, r.nota]), [[true, 'Courier: documento = factura']]);
+const curDim = C.parseSheet([I, ['00003', 'BOSCH', 'F-77', 27.6, 'Courrier', 'Courrier', '032026001115322', 27.6], ['00004', 'BOSCH', 'F-78', 10, 'C200', '', '032026001115323', 10]], 'impo');
+assert.deepStrictEqual(curDim.map(r => [r.documento, r.incluir]), [['F-77', true], ['F-78', true]]); // Courier / C2xx con DIM en la columna: factura
+// Nombres reales de las columnas de modalidad (Dorison, Amarey, JVC, Hydrocare / RBCO / Motorola)
+for (const [m1, m2] of [['Modal', 'Modalidad de importación'], ['Modalidad importación', 'Modalidad importación'], ['Modalidad', 'Modalidad']]) {
+  const M = ['Cons', 'Proveedor', 'Factura No.', m1, m2, 'Declaración de importación No.', 'Valor FOB'];
+  assert.deepStrictEqual(C.parseSheet([M, ['1', 'X', 'F-1', 'Formal', 'C200', '032026001115322', 5], ['2', 'X', 'F-2', 'Formal', 'C100', '032026001115323', 6], ['3', 'X', 'F-3', 'Courier', 'Courier', '032026001115324', 7]], 'impo')
+    .map(r => r.documento), ['F-1', '032026001115323', 'F-3'], m2);
+}
+const bos = C.parseSheet([['Consecutivo', 'Compañía', 'Facturas', 'DIM', 'Modalidad', 'Valor FOB', 'Valor Fletes'],
+  ['00006', 'UROLOGY', 'F260014', 32026001286999, 'C200', 3876, 114], ['00006', 'UROLOGY', 'F260012', null, null, 2053, 114], [null, null, null, null, null, 5929, 228]], 'impo');
+assert.deepStrictEqual(bos.map(r => [r.documento, r.referencia, r.fob]), [['F260014', 'F260014', 3876], ['F260012', 'F260012', 2053]]); // Boston: C200 = factura, también en la fila combinada
+const gem = C.parseSheet([['Movimiento 13'], ['Dto', 'Número', 'Valor USD', 'Detalle', 'Fob', 'Flete y seguro', 'Total', 'Guía'],
+  ['FC', 1348480, 51307.4, 'Mercancia', 51307.4, 0, 51307.4, '23003512456'], ['ND', 3211266, 9162.36, 'ND GASTOS', null, 9162.36, 9162.36, '23003559625']], 'impo');
+assert.deepStrictEqual(gem.map(r => [r.documento, r.referencia, r.fob, r.incluir]), [['1348480', '1348480', 51307.4, true], ['3211266', '3211266', null, false]]); // In Bond Gemma
 assert.strictEqual(C.pickSheet([S('Hoja2', 5), S('Importaciones', 5)], 'impo', 'x.xlsx'), 'Importaciones');
 
 // 2) Escritura: fuera de las filas de datos todo queda igual a la plantilla
