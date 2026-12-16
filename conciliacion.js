@@ -59,7 +59,8 @@
       cons: first(n, ['cons', 'consecutivo']), fact: gema ? d : first(n, ['factura no', 'facturas']), doc: d,
       fob: fob >= 0 ? fob : after('fob'), fobFact: n.indexOf('valor fob factura'),
       party: first(n, ['proveedor', 'cliente', 'compania']),
-      mod: n.indexOf(MOD[kind]), code: n.indexOf('modalidad'), fecha: after('fecha declaracion exportacion'), form: after('formulario'),
+      // "Modal", "Modalidad", "Modalidad importación", "Modalidad de importación"... (suelen ser dos: Formal/Courier y C1xx/C2xx)
+      mods: n.reduce(function (a, x, i) { if (/^modal/.test(x)) a.push(i); return a; }, []), fecha: after('fecha declaracion exportacion'), form: after('formulario'),
       gastos: [after('fletes'), after('seguros'), after('otros gastos')],
       carry: n[d] === 'dim', // Boston: la DIM viene combinada y solo aparece en la primera factura
       gema: gema
@@ -68,39 +69,41 @@
 
   /* Devuelve [{cons, documento, referencia, fecha, fob, gastos, modalidad, incluir, nota, fila}] */
   function parseSheet(aoa, kind) {
-    var cols = null, lastRef = '', lastDoc = '', blank = 0, out = [];
+    var cols = null, lastRef = '', lastDoc = '', lastMods = [], blank = 0, out = [];
     for (var i = 0; i < aoa.length; i++) {
       var row = aoa[i] || [], n = row.map(norm);
       if (!n.some(Boolean)) { if (cols && ++blank >= GAP) break; continue; }
       blank = 0;
       var d = headCol(n, kind);
-      if (d >= 0) { cols = mapCols(n, d, kind); lastRef = ''; lastDoc = ''; continue; }
+      if (d >= 0) { cols = mapCols(n, d, kind); lastRef = ''; lastDoc = ''; lastMods = []; continue; }
       if (!cols) continue;
       var cell = function (c) { return c >= 0 ? row[c] : null; };
       var fact = txt(cell(cols.fact)), doc = txt(cell(cols.doc));
-      if (/^total/i.test(fact) || /^total/i.test(doc)) { lastRef = ''; lastDoc = ''; continue; }
+      if (/^total/i.test(fact) || /^total/i.test(doc)) { lastRef = ''; lastDoc = ''; lastMods = []; continue; }
       if (fact) lastRef = fact;
       var ref = fact || lastRef; // filas de continuación (varias declaraciones para una factura)
-      var mod = txt(cell(cols.mod)), code = txt(cell(cols.code)), modalidad = [mod, code].filter(Boolean).join(' · ');
-      var courier = /c[ou]u?r+i?er/i.test(mod + ' ' + code); // Courier, Courrier, Currier
+      var mods = cols.mods.map(function (c) { return txt(cell(c)); }).filter(Boolean);
+      // Boston: la DIM (y su modalidad) viene combinada y solo aparece en la primera factura
+      if (cols.carry) { if (!doc && fact) { doc = lastDoc; if (!mods.length) mods = lastMods; } else if (doc) { lastDoc = doc; lastMods = mods; } }
+      var modalidad = mods.join(' · ');
+      var courier = /c[ou]u?r+i?er/i.test(modalidad); // Courier, Courrier, Currier
       // "declaración / factura" en la misma celda: se toma la declaración
       if (doc.indexOf('/') >= 0) { var part = doc.split('/').map(function (x) { return x.trim(); }).filter(looksDecl)[0]; if (part) doc = part; }
-      // C2xx sin número de declaración: el documento es la factura (si trae DIM, se respeta la DIM)
-      var c2 = kind === 'impo' && /^c2/i.test(code || mod) && !/\d{12}/.test(doc.replace(/\D/g, ''));
-      if (c2 || (courier && !doc)) doc = ref;
-      var form = txt(cell(cols.form)), byForm = /\d{5}/.test(form); // zona franca: el número va en "Formulario"
+      // Modalidad C2xx o Courier: el documento siempre es la factura, aunque la columna traiga la DIM
+      var c2 = kind === 'impo' ? mods.filter(function (m) { return /^c\s*2/i.test(m); })[0] : '';
+      if (c2 || courier) doc = ref || doc;
+      var form = txt(cell(cols.form)), byForm = !c2 && !courier && /\d{5}/.test(form); // zona franca: el número va en "Formulario"
       if (byForm) doc = form;
-      if (cols.carry) { if (!doc && fact) doc = lastDoc; else if (doc) lastDoc = doc; }
       var cons = txt(cell(cols.cons)), party = txt(cell(cols.party));
       // Filas sueltas debajo de la tabla (cálculos, "Valor extracto", "DIF"...): sin consecutivo, tercero ni factura
-      if (!cons && !party && !fact && !/formal|definitiva|c[ou]u?r+i?er|\bc\d{3}\b|\bzf\b/i.test(mod + ' ' + code) && !byForm && !cols.gema && !looksDecl(doc)) continue;
+      if (!cons && !party && !fact && !/formal|definitiva|c[ou]u?r+i?er|\bc\d{3}\b|\bzf\b/i.test(modalidad) && !byForm && !cols.gema && !looksDecl(doc)) continue;
       // DIM guardada como número en Excel: pierde el 0 inicial (14 dígitos en vez de 15)
       var pad = kind === 'impo' && /^\d{14}$/.test(doc);
       if (pad) doc = '0' + doc;
       if (!doc) {
         // Factura o anticipo sin declaración todavía: se muestra para revisión, no va a la plantilla
         var fobF = num(cell(cols.fobFact));
-        if ((cons || party) && (fact || fobF))
+        if (((cons || party) && (fact || fobF)) || (/anticip/i.test(fact) && fobF))
           out.push({ cons: cons, documento: '', referencia: ref, fob: fobF == null ? null : round2(fobF),
             modalidad: modalidad, incluir: false, nota: 'Sin declaración (anticipo o pendiente)', fila: i + 1 });
         continue;
@@ -118,8 +121,8 @@
       }
       if (byForm) r.nota = 'Documento = formulario';
       else if (cols.gema) r.nota = 'Documento = factura (In Bond)';
-      else if (c2) r.nota = 'Modalidad ' + code + ': documento = factura';
-      else if (courier) r.nota = 'Courier';
+      else if (c2) r.nota = 'Modalidad ' + c2 + ': documento = factura';
+      else if (courier) r.nota = 'Courier: documento = factura';
       else if (pad) r.nota = 'Se agregó el 0 inicial de la DIM';
       var bad = /^nc\b/i.test(doc) ? 'Nota crédito (no incluida por defecto)'
         : !c2 && !courier && !cols.gema && !looksDecl(doc) ? 'Revisar: no parece número de declaración'
