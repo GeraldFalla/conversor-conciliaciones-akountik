@@ -95,9 +95,10 @@
       var courier = /c[ou]u?r+i?er/i.test(modalidad); // Courier, Courrier, Currier
       // "declaración / factura" en la misma celda: se toma la declaración
       if (doc.indexOf('/') >= 0) { var part = doc.split('/').map(function (x) { return x.trim(); }).filter(looksDecl)[0]; if (part) doc = part; }
-      // Modalidad C2xx o Courier: el documento siempre es la factura, aunque la columna traiga la DIM
+      // Modalidad C2xx, Courier o ZF: el documento siempre es la factura, aunque la columna traiga la DIM
       var c2 = kind === 'impo' ? mods.filter(function (m) { return /^c\s*2/i.test(m); })[0] : '';
-      if (c2 || courier) doc = ref || doc;
+      var zf = cols.form < 0 && /\bz\.?\s?f\b|zona\s+franca/i.test(modalidad); // zona franca: misma regla, salvo en hojas con columna "Formulario" (Optima)
+      if (c2 || courier || zf) doc = ref || doc;
       var form = txt(cell(cols.form)), byForm = !c2 && !courier && /\d{5}/.test(form); // zona franca: el número va en "Formulario"
       if (byForm) doc = form;
       var cons = txt(cell(cols.cons)), party = txt(cell(cols.party));
@@ -129,9 +130,10 @@
       else if (cols.gema) r.nota = 'Documento = factura (In Bond)';
       else if (c2) r.nota = 'Modalidad ' + c2 + ': documento = factura';
       else if (courier) r.nota = 'Courier: documento = factura';
+      else if (zf) r.nota = 'ZF: documento = factura';
       else if (pad) r.nota = 'Se agregó el 0 inicial de la DIM';
       var bad = /^nc\b/i.test(doc) ? 'Nota crédito (no incluida por defecto)'
-        : !c2 && !courier && !cols.gema && !looksDecl(doc) ? 'Revisar: no parece número de declaración'
+        : !c2 && !courier && !zf && !cols.gema && !looksDecl(doc) ? 'Revisar: no parece número de declaración'
         : !fob ? 'Sin valor FOB' : '';
       if (bad) { r.incluir = false; r.nota = bad; }
       out.push(r);

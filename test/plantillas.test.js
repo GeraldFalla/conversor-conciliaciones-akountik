@@ -44,6 +44,10 @@ assert.strictEqual(C.pickSheet([S('Impotacion  (2)', 1, 'Octubre 2026'), S('Impo
 assert.deepStrictEqual(['Importaciones ', 'IMPORTACIONES OCTUBRE', 'Impotacion  (2)', 'Importación', 'Eportaciones', 'Exportacion', 'Hoja2', 'Base Im', 'Anexo conciliacion imp'].map(C.sheetKind),
   ['impo', 'impo', 'impo', 'impo', 'expo', 'expo', null, null, null]);
 
+// ZF: documento = factura (Franig), aunque venga una DIM
+assert.deepStrictEqual(C.parseSheet([H, [null, 'FGZ-024-2', 'Formal', 'ZF', 'FGZ-024-2', 57606.33], [null, 'FGZ-9', 'Formal', 'ZF', '352026000259297', 5]], 'impo').map(r => [r.documento, r.incluir, r.nota]),
+  [['FGZ-024-2', true, 'ZF: documento = factura'], ['FGZ-9', true, 'ZF: documento = factura']]);
+
 // Hojas ocultas: no se leen (Baika EUR)
 assert.deepStrictEqual(C.visibleSheets({ SheetNames: ['Exportaciones', 'Exportaciones (2)', 'Importaciones'], Workbook: { Sheets: [{ Hidden: 1 }, { Hidden: 0 }, { Hidden: 2 }] } }), ['Exportaciones (2)']);
 assert.deepStrictEqual(C.visibleSheets({ SheetNames: ['Importaciones'] }), ['Importaciones']);
