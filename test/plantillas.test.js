@@ -18,6 +18,9 @@ const expo = C.parseSheet([E, [2237, 'Definitiva', 6007786653066, 46301, 63043.1
 assert.deepStrictEqual(expo.map(r => [r.documento, r.referencia, r.fecha, r.fob, r.gastos]),
   [['6007786653066', '2237', 46301, 63043.1, null], ['2297', '2297', 46322, 530.4, 518.38]]);
 
+// DEX para Akountik: FOB y gastos como texto con punto decimal (como número o con coma, 1132.83 se lee como 113.283)
+assert.deepStrictEqual(C.toTemplateRows(expo, 'expo').map(r => [r[3].v, r[4] && r[4].v]), [['63043.10', null], ['530.40', '518.38']]);
+
 // 1b) Variantes del encabezado de la declaración (RBCO, Franig/Refrimarket, Edgewell) y "Formulario" (Optima)
 for (const col of ['No. Aceptación', 'Declaración de importación', 'Declaración']) {
   const A = [null, 'Factura No. ', 'Modalidad importación', col, 'Valor FOB'];
