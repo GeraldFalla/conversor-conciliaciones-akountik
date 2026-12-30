@@ -144,12 +144,15 @@
   // Número si son solo dígitos sin cero inicial (como el ejemplo de la plantilla); si no, texto para no perder ceros ni letras
   function cellOf(v) { var s = txt(v); return /^[1-9]\d{0,14}$/.test(s) ? { t: 'n', v: Number(s) } : { t: 's', v: s }; }
 
+  // Akountik lee el FOB y los gastos de la DEX como texto con coma decimal: con un número 1132.83 toma el punto como miles (113.283)
+  function coma(v) { return { t: 's', v: v.toFixed(2).replace('.', ',') }; }
+
   function toTemplateRows(rows, kind) {
     return rows.filter(function (r) { return r.incluir; }).map(function (r) {
       return kind === 'impo'
         ? [cellOf(r.documento), cellOf(r.referencia), { t: 'n', v: r.fob }]
-        : [{ t: 's', v: r.documento }, r.fecha == null ? null : { t: 'n', v: r.fecha }, cellOf(r.referencia), { t: 'n', v: r.fob },
-           r.gastos == null ? null : { t: 'n', v: r.gastos }];
+        : [{ t: 's', v: r.documento }, r.fecha == null ? null : { t: 'n', v: r.fecha }, cellOf(r.referencia), r.fob == null ? null : coma(r.fob),
+           r.gastos == null ? null : coma(r.gastos)];
     });
   }
 
